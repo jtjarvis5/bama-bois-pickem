@@ -5,6 +5,7 @@ import { getCurrentWeekString, isGameLocked, SEASON_YEAR, BOWL_SELECTOR_OPENS } 
 import { weekLabel, FIRST_BOWL_WEEK, BOWL_WEEKS } from './utils/weekLabel';
 import { calculateSeasonStandings } from './utils/leaderboard';
 import { scopeSeason } from './utils/scope';
+import { isLinePending, lineMove } from './utils/lineStatus';
 import ScopeToggle from './components/ScopeToggle';
 import { copyPicksToClipboard } from './utils/exportHelpers';
 import PickMatrix from './components/PickMatrix';
@@ -648,7 +649,10 @@ export default function App() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-10">
           {liveGames.map(game => {
-            const lockedByKickoff = isGameLocked(game.startDate);
+            const kickedOff = isGameLocked(game.startDate);
+            const linePending = isLinePending(game) && !kickedOff;
+            const lockedByKickoff = kickedOff || linePending; // no pick until the game has a line
+            const move = lineMove(game);
             const isFinal = game.status === 'FINAL';
             
             const getBtnClass = (type, side) => {
@@ -667,7 +671,7 @@ export default function App() {
 
             const cardWrapperClass = isFinal 
               ? 'bg-paper/40 border-line/60 opacity-90'
-              : lockedByKickoff 
+              : kickedOff 
                 ? 'bg-gray-50/80 border-line opacity-80' 
                 : 'bg-white border-line shadow-sm';
 
@@ -678,8 +682,10 @@ export default function App() {
                   <span className="flex items-center gap-1.5 text-xs text-muted font-medium">
                     {isFinal ? (
                       <><span className="w-1.5 h-1.5 rounded-full bg-ink" />Final</>
-                    ) : lockedByKickoff ? (
+                    ) : kickedOff ? (
                       <><LockIcon />Locked</>
+                    ) : linePending ? (
+                      <><span className="w-1.5 h-1.5 rounded-full bg-amber-400" />Line pending</>
                     ) : (
                       <><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />Upcoming</>
                     )}
@@ -695,6 +701,17 @@ export default function App() {
                 {game.note && <div className="text-[11px] text-muted text-center -mt-1.5 mb-2.5">{game.note}</div>}
 
                 {!isFinal && <WeatherLine weather={game.weather} />}
+
+                {linePending && (
+                  <div className="text-xs text-center mb-2.5 px-3 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-800">
+                    Line pending. You can pick once a line posts.
+                  </div>
+                )}
+                {move && !kickedOff && (
+                  <div className="text-xs text-center mb-2.5 px-3 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-800">
+                    {move.text}. Check your pick.
+                  </div>
+                )}
 
                 {(game.homeScore != null && game.awayScore != null) && (
                   <div className="text-sm font-display font-semibold text-ink mb-3 bg-paper/50 py-2 px-3 rounded-lg text-center">

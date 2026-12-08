@@ -483,9 +483,21 @@ function pickTtl(cachedGames) {
  */
 const FREEZE_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours before kickoff
 
+// The first real line we ever saw for a game, kept on the game so the card can
+// say when the line has moved a lot (bowl lines swing with opt-outs).
+const hasRealLine = (g) => g.homeSpread !== 0 || g.awaySpread !== 0 || g.overUnder != null;
+function withOpeningLine(game, prev) {
+  if (prev && prev.openHomeSpread !== undefined) {
+    return { ...game, openHomeSpread: prev.openHomeSpread, openOverUnder: prev.openOverUnder ?? null };
+  }
+  const source = prev && hasRealLine(prev) ? prev : game;
+  if (!hasRealLine(source)) return game;
+  return { ...game, openHomeSpread: source.homeSpread, openOverUnder: source.overUnder ?? null };
+}
+
 function mergeGameOdds(freshGame, previousGamesById) {
   const prev = previousGamesById[freshGame.id];
-  if (!prev) return freshGame;
+  if (!prev) return withOpeningLine(freshGame, null);
 
   const now = Date.now();
   const kickoff = new Date(freshGame.startDate).getTime();
@@ -509,7 +521,7 @@ function mergeGameOdds(freshGame, previousGamesById) {
     overUnder = freshGame.overUnder != null ? freshGame.overUnder : (prev.overUnder ?? null);
   }
 
-  const merged = { ...freshGame, homeSpread, awaySpread, overUnder };
+  const merged = withOpeningLine({ ...freshGame, homeSpread, awaySpread, overUnder }, prev);
 
   // Records freeze with the line: once inside the window, keep the pregame
   // record instead of one that already includes this game's result.
