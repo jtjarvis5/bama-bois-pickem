@@ -51,6 +51,7 @@ const games = [
   G({ id: 1 }),                                                   // live 14-10, home -6: away covers
   G({ id: 2, status: 'FINAL', homeScore: 30, awayScore: 20, homeSpread: -3, awaySpread: 3, overUnder: 45 }), // official
   G({ id: 3, startDate: '2026-11-08T01:00:00Z' }),                // not started
+  G({ id: 4, startDate: '2026-11-08T02:00:00Z' }),                // not started (4 games => locks are on)
 ].map((g, i) => (i === 0 ? lg : g));
 const entries = [
   { user_name: 'A', picks: { 1: { spread: 'away', spreadLock: true, total: 'under' }, 2: { spread: 'home', total: 'over' } } },
