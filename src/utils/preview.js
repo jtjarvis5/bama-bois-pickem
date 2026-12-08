@@ -36,7 +36,8 @@ export function buildPreview({ leagueName, week, games = [], picksRows = [], mem
   const first = (upcoming[0] || slate[0]);
   const bonus = lockBonusValue(slate);
   lines.push(`📅 ${slate.length} games. First kickoff ${first.time}. Picks lock at each game's kickoff.`);
-  lines.push(`🔒 Lock bonus this week: +${bonus} each (one spread, one total)`);
+  if (bonus > 0) lines.push(`🔒 Lock bonus this week: +${bonus} each (one spread, one total)`);
+  else lines.push('No locks this week (too few games).');
 
   lines.push('', 'The slate:');
   slate.forEach((g) => {

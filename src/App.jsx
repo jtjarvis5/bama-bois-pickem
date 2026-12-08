@@ -22,7 +22,7 @@ import { buildPickEvents, summarizeMembers } from './utils/insights';
 import { streakTag } from './utils/badges';
 import { useLiveGames } from './hooks/useLiveGames';
 import PushToggle from './components/PushToggle';
-import { hasSpreadLock, hasTotalLock, lockBonusValue } from './utils/scoring';
+import { hasSpreadLock, hasTotalLock, lockBonusValue, locksEnabled } from './utils/scoring';
 
 // How often to re-read picks from the server while the tab is open.
 const POLL_MS = 15_000;
@@ -465,6 +465,7 @@ export default function App() {
   const totalLockedId = Object.keys(picks).find((id) => hasTotalLock(picks[id]));
   const totalLockedGame = games.find((g) => g.id.toString() === totalLockedId?.toString());
   const currentBonusValue = lockBonusValue(games);
+  const locksOn = games.length === 0 || locksEnabled(games); // no locks on tiny slates (e.g. Army-Navy alone)
 
   return (
     <div className="min-h-screen bg-paper">
@@ -610,18 +611,19 @@ export default function App() {
 
         <div className="mb-4 rounded-card bg-crimson text-white px-4 py-3.5 flex items-center justify-between gap-3 shadow-sm">
           <div className="text-sm min-w-0 space-y-0.5">
-            <div>
+            {!locksOn && <div className="text-white/80">No locks this week (too few games).</div>}
+            {locksOn && <div>
               <span className="text-white/70">Spread lock ({currentBonusValue > 1 ? `+${currentBonusValue}` : '+1'}) — </span>
               <span className="font-medium">
                 {spreadLockedGame ? `${spreadLockedGame.awayTeam} @ ${spreadLockedGame.homeTeam}` : 'Not set yet'}
               </span>
-            </div>
-            <div>
+            </div>}
+            {locksOn && <div>
               <span className="text-white/70">Total lock ({currentBonusValue > 1 ? `+${currentBonusValue}` : '+1'}) — </span>
               <span className="font-medium">
                 {totalLockedGame ? `${totalLockedGame.awayTeam} @ ${totalLockedGame.homeTeam}` : 'Not set yet'}
               </span>
-            </div>
+            </div>}
           </div>
           <button
             onClick={() => copyPicksToClipboard(selectedUser, selectedWeek, picks, games)}
@@ -716,7 +718,7 @@ export default function App() {
                     {game.homeTeam} {game.homeSpread > 0 ? `+${game.homeSpread}` : game.homeSpread}
                   </button>
                 </div>
-                <button
+                {locksOn && <button
                   disabled={lockedByKickoff || !picks[game.id]?.spread}
                   onClick={() => toggleSpreadLock(game.id)}
                   className={`mb-4 text-xs font-semibold px-3 py-1.5 rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
@@ -724,7 +726,7 @@ export default function App() {
                   }`}
                 >
                   {hasSpreadLock(picks[game.id]) ? `Spread locked ✓ (+${currentBonusValue})` : `Lock this spread (+${currentBonusValue})`}
-                </button>
+                </button>}
 
                 {game.overUnder != null ? (
                   <>
@@ -745,7 +747,7 @@ export default function App() {
                         Under {game.overUnder}
                       </button>
                     </div>
-                    <button
+                    {locksOn && <button
                       disabled={lockedByKickoff || !picks[game.id]?.total}
                       onClick={() => toggleTotalLock(game.id)}
                       className={`mb-1 text-xs font-semibold px-3 py-1.5 rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
@@ -753,7 +755,7 @@ export default function App() {
                       }`}
                     >
                       {hasTotalLock(picks[game.id]) ? `Total locked ✓ (+${currentBonusValue})` : `Lock this total (+${currentBonusValue})`}
-                    </button>
+                    </button>}
                   </>
                 ) : (
                   <div className="text-xs text-muted italic mb-1">No total line available for this game.</div>

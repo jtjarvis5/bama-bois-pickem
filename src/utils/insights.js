@@ -86,7 +86,7 @@ export function buildPickEvents(seasonPicks = [], gamesByWeek = {}, members = []
         if (spreadResult) {
           const line = pick.spread === 'home' ? game.homeSpread : game.awaySpread;
           const majority = crowdSide(t.home, t.away, 'home', 'away');
-          const isLock = hasSpreadLock(pick);
+          const isLock = bonus > 0 && hasSpreadLock(pick);
           events.push({
             member: row.user_name, week, gameId: String(gameId), kind: 'spread',
             side: pick.spread, result: spreadResult, isLock,
@@ -100,7 +100,7 @@ export function buildPickEvents(seasonPicks = [], gamesByWeek = {}, members = []
         const totalResult = gradeTotal(pick, game);
         if (totalResult) {
           const majority = crowdSide(t.over, t.under, 'over', 'under');
-          const isLock = hasTotalLock(pick);
+          const isLock = bonus > 0 && hasTotalLock(pick);
           events.push({
             member: row.user_name, week, gameId: String(gameId), kind: 'total',
             side: pick.total, result: totalResult, isLock,

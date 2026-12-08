@@ -10,7 +10,8 @@
  * Bonus points a correct lock is worth, scaled to that week's slate size:
  * +1 per every ~8 games in the week, minimum +1. A typical ~10-game CFB
  * week stays at +1 -- this season's CFB standings so far don't change.
- * A full ~16-game NFL week becomes +2.
+ * A full ~16-game NFL week becomes +2. A slate under 4 games (e.g. Army-Navy
+ * alone) has no lock at all: it would just double the one pick.
  *
  * This is a computed default rather than a stored value on purpose, so a
  * future per-league override (e.g. a custom value saved on the league
@@ -18,8 +19,13 @@
  * needing to change.
  */
 export function lockBonusValue(weekGames = []) {
+  if (weekGames.length < MIN_LOCK_GAMES) return 0;
   return Math.max(1, Math.round(weekGames.length / 8));
 }
+
+/** Locks only exist on slates big enough for them to mean something. */
+export const MIN_LOCK_GAMES = 4;
+export const locksEnabled = (weekGames = []) => weekGames.length >= MIN_LOCK_GAMES;
 
 /**
  * Whether a pick has its spread lock set. Falls back to the old `isLock`

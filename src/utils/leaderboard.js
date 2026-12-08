@@ -48,7 +48,7 @@ export function calculateSeasonStandings(seasonPicks = [], gamesByWeek = {}, mem
         if (spreadCovered > 0) {
           stats.wins += 1;
           stats.totalPoints += 1;
-          if (hasSpreadLock(userPick)) {
+          if (bonusValue > 0 && hasSpreadLock(userPick)) {
             stats.lockBonuses += 1;
             stats.totalPoints += bonusValue;
           }
@@ -68,7 +68,7 @@ export function calculateSeasonStandings(seasonPicks = [], gamesByWeek = {}, mem
         ) {
           stats.wins += 1;
           stats.totalPoints += 1;
-          if (hasTotalLock(userPick)) {
+          if (bonusValue > 0 && hasTotalLock(userPick)) {
             stats.lockBonuses += 1;
             stats.totalPoints += bonusValue;
           }
