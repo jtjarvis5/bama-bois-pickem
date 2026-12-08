@@ -4,6 +4,8 @@ import { getWeeklyGames, getCachedGamesByWeek, getCurrentNFLWeek } from './servi
 import { getCurrentWeekString, isGameLocked, SEASON_YEAR, BOWL_SELECTOR_OPENS } from './utils/getCurrentWeek';
 import { weekLabel, FIRST_BOWL_WEEK, BOWL_WEEKS } from './utils/weekLabel';
 import { calculateSeasonStandings } from './utils/leaderboard';
+import { scopeSeason } from './utils/scope';
+import ScopeToggle from './components/ScopeToggle';
 import { copyPicksToClipboard } from './utils/exportHelpers';
 import PickMatrix from './components/PickMatrix';
 import AuthModal from './components/AuthModal';
@@ -92,6 +94,7 @@ export default function App() {
   const [allLeaguePicks, setAllLeaguePicks] = useState([]);
   const [seasonPicks, setSeasonPicks] = useState([]);
   const [gamesByWeek, setGamesByWeek] = useState({});
+  const [scope, setScope] = useState('season'); // 'season' | 'bowls' for standings and stats
   const [isSaving, setIsSaving] = useState(false);
   const [apiError, setApiError] = useState(null);
   const [activeTab, setActiveTab] = useState('games');
@@ -447,7 +450,10 @@ export default function App() {
   const toggleSpreadLock = (gameId) => toggleLock(gameId, 'spreadLock', hasSpreadLock);
   const toggleTotalLock = (gameId) => toggleLock(gameId, 'totalLock', hasTotalLock);
 
-  const standings = calculateSeasonStandings(seasonPicks, gamesByWeek, activeStandingsMembers);
+  const showScope = activeLeague?.sport === 'CFB' && showBowls;
+  const scopeNow = showScope ? scope : 'season'; // an NFL league never shows the bowls-only view
+  const scoped = useMemo(() => scopeSeason(seasonPicks, gamesByWeek, scopeNow), [seasonPicks, gamesByWeek, scopeNow]);
+  const standings = calculateSeasonStandings(scoped.seasonPicks, scoped.gamesByWeek, activeStandingsMembers);
   // Members in season-standings order (points, then wins), so Who Picked Who
   // lines up with the standings table instead of the membership list's order.
   const standingsOrder = useMemo(() => {
@@ -773,7 +779,8 @@ export default function App() {
           allMembers={standingsOrder}
         />
 
-        <h2 className="font-display text-lg font-semibold text-ink mt-10 mb-3">Season standings</h2>
+        <h2 className="font-display text-lg font-semibold text-ink mt-10 mb-3">{scopeNow === 'bowls' ? 'Bowl standings' : 'Season standings'}</h2>
+        {showScope && <ScopeToggle scope={scope} onChange={setScope} />}
         <div className="rounded-card border border-line bg-white overflow-hidden overflow-x-auto shadow-sm">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
@@ -852,13 +859,16 @@ export default function App() {
         )}
 
         {activeTab === 'stats' && (
+          <>
+          {showScope && <ScopeToggle scope={scope} onChange={setScope} />}
           <StatsPage
-            seasonPicks={seasonPicks}
-            gamesByWeek={gamesByWeek}
+            seasonPicks={scoped.seasonPicks}
+            gamesByWeek={scoped.gamesByWeek}
             allMembers={activeStandingsMembers}
             currentUser={selectedUser}
             viewer={currentUser?.name}
           />
+          </>
         )}
       </main>
 
