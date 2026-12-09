@@ -6,6 +6,7 @@ import { weekLabel, FIRST_BOWL_WEEK, BOWL_WEEKS } from './utils/weekLabel';
 import { calculateSeasonStandings } from './utils/leaderboard';
 import { scopeSeason } from './utils/scope';
 import { isLinePending, lineMove } from './utils/lineStatus';
+import { kickoffLabel } from './utils/kickoff';
 import ScopeToggle from './components/ScopeToggle';
 import { copyPicksToClipboard } from './utils/exportHelpers';
 import PickMatrix from './components/PickMatrix';
@@ -678,7 +679,7 @@ export default function App() {
             return (
               <div key={game.id} className={`rounded-xl border p-4 transition-all ${cardWrapperClass}`}>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs text-muted font-medium">{game.time}</span>
+                  <span className="text-xs text-muted font-medium">{kickoffLabel(game.startDate) || game.time}</span>
                   <span className="flex items-center gap-1.5 text-xs text-muted font-medium">
                     {isFinal ? (
                       <><span className="w-1.5 h-1.5 rounded-full bg-ink" />Final</>
