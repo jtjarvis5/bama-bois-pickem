@@ -3,7 +3,8 @@
 // called hourly by a free scheduler such as cron-job.org with the header
 //   Authorization: Bearer <CRON_SECRET>
 // A device is nudged at most once per 6 hours. Bowl stages also get one early
-// "picks are open" nudge per device the day before the stage's first kickoff. See sql/06_push.sql.
+// "picks are open" nudge per device the day before the stage's first kickoff.
+// The same call also lets the Gemini bot player pick upcoming games (api/ai-bot.js). See sql/06_push.sql.
 //
 // Environment variables (Vercel > Settings > Environment Variables):
 //   PUSH_SECRET         same long string you put in sql/06_push.sql
@@ -14,6 +15,8 @@
 //   SUPABASE_URL / SUPABASE_ANON_KEY   optional: fall back to the VITE_ ones the site already has
 //   PUSH_TIMEZONE       optional, default America/Chicago
 //   PUSH_WINDOW_HOURS   optional, default 5
+
+import { runBot, loadCfbSlates, askForBot } from './ai-bot.js';
 
 const TZ = () => process.env.PUSH_TIMEZONE || 'America/Chicago';
 
@@ -140,7 +143,16 @@ export default async function handler(req, res) {
     } catch (err) {
       early = { error: String(err.message || err).slice(0, 200) };
     }
-    return res.status(200).json({ ...result, early });
+    // The Gemini bot player picks games that are about to start (never breaks reminders).
+    let bot = null;
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        bot = await runBot({ rpc: supabaseRpc, loadSlates: loadCfbSlates, ask: askForBot, secret: PUSH_SECRET });
+      } catch (err) {
+        bot = { error: String(err.message || err).slice(0, 200) };
+      }
+    }
+    return res.status(200).json({ ...result, early, bot });
   } catch (err) {
     return res.status(500).json({ error: String(err.message || err).slice(0, 300) });
   }

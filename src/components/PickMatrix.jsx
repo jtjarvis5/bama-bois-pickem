@@ -1,3 +1,4 @@
+import BotTag from './BotTag';
 import { useState } from 'react';
 import { isGameLocked } from '../utils/getCurrentWeek';
 import { rankWeekPerformance } from '../utils/analytics';
@@ -111,7 +112,7 @@ export default function PickMatrix({ games = [], allLeaguePicks = [], currentUse
                   m === currentUser ? 'text-crimson' : ''
                 }`}
               >
-                {m} {m === currentUser && '(You)'}
+                {m} {m === currentUser && '(You)'}<BotTag name={m} />
               </th>
             ))}
           </tr>

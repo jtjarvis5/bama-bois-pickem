@@ -1,3 +1,4 @@
+import { isBot, humansOnly } from '../utils/bots';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as api from '../services/api';
 import { getCachedGamesByWeek } from '../services/gameCache';
@@ -35,7 +36,12 @@ export default function CombinedPage({ token, leagues = [], viewer, currentUser 
           getCachedGamesByWeek(SEASON_YEAR, league.sport),
           api.leagueMembers(league.id),
         ]);
-        return { league, picks: picks || [], gamesByWeek: gamesByWeek || {}, members: members || [] };
+        return {
+          league,
+          picks: (picks || []).filter((p) => !isBot(p.user_name)),
+          gamesByWeek: gamesByWeek || {},
+          members: humansOnly(members || []),
+        };
       } catch (err) {
         return { league, failed: true };
       }

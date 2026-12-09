@@ -6,6 +6,8 @@ import { weekLabel, FIRST_BOWL_WEEK, BOWL_WEEKS } from './utils/weekLabel';
 import { calculateSeasonStandings } from './utils/leaderboard';
 import { scopeSeason } from './utils/scope';
 import { isLinePending, lineMove } from './utils/lineStatus';
+import { humansOnly } from './utils/bots';
+import BotTag from './components/BotTag';
 import { kickoffLabel } from './utils/kickoff';
 import ScopeToggle from './components/ScopeToggle';
 import { copyPicksToClipboard } from './utils/exportHelpers';
@@ -452,6 +454,8 @@ export default function App() {
   const toggleSpreadLock = (gameId) => toggleLock(gameId, 'spreadLock', hasSpreadLock);
   const toggleTotalLock = (gameId) => toggleLock(gameId, 'totalLock', hasTotalLock);
 
+  // Bots appear only in standings and the pick chart; everything else is people.
+  const humanMembers = useMemo(() => humansOnly(activeStandingsMembers), [activeStandingsMembers]);
   const showScope = activeLeague?.sport === 'CFB' && showBowls;
   const scopeNow = showScope ? scope : 'season'; // an NFL league never shows the bowls-only view
   const scoped = useMemo(() => scopeSeason(seasonPicks, gamesByWeek, scopeNow), [seasonPicks, gamesByWeek, scopeNow]);
@@ -644,7 +648,7 @@ export default function App() {
         <LiveStandings
           games={liveGames}
           entries={allLeaguePicks}
-          members={activeStandingsMembers}
+          members={humanMembers}
           currentUser={selectedUser}
         />
 
@@ -816,6 +820,7 @@ export default function App() {
                   <td className="p-3 font-display font-semibold text-ink">{idx + 1}</td>
                   <td className="p-3 font-medium">
                     {member.userName}
+                    <BotTag name={member.userName} />
                     <StreakTag tag={streakTags[member.userName]} />
                   </td>
                   <td className="p-3 text-muted">{member.wins}-{member.losses}-{member.pushes}</td>
@@ -838,7 +843,7 @@ export default function App() {
             token={token}
             leagueId={selectedLeagueId}
             leagueName={activeLeague?.name}
-            members={activeStandingsMembers}
+            members={humanMembers}
             games={games}
             gamesByWeek={gamesByWeek}
             defaultWeek={weekNum}
@@ -882,7 +887,7 @@ export default function App() {
           <StatsPage
             seasonPicks={scoped.seasonPicks}
             gamesByWeek={scoped.gamesByWeek}
-            allMembers={activeStandingsMembers}
+            allMembers={humanMembers}
             currentUser={selectedUser}
             viewer={currentUser?.name}
           />
