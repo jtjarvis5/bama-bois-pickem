@@ -17,6 +17,7 @@
 //   PUSH_WINDOW_HOURS   optional, default 5
 
 import { runBot, loadCfbSlates, askForBot } from './ai-bot.js';
+import { runMoneyBot, loadCfbSlates as loadMoneySlates, loadActionNetworkSplits } from './money-bot.js';
 
 const TZ = () => process.env.PUSH_TIMEZONE || 'America/Chicago';
 
@@ -152,7 +153,19 @@ export default async function handler(req, res) {
         bot = { error: String(err.message || err).slice(0, 200) };
       }
     }
-    return res.status(200).json({ ...result, early, bot });
+    // The Public and Money bots: same hourly run, same 48h window, picks where
+    // the money is from Action Network splits (no LLM, no key needed).
+    // Needs sql/07_money_bot.sql run once in Supabase first; until then
+    // it fails cleanly here and reminders still go out.
+    let moneyBot = null;
+    try {
+      moneyBot = await runMoneyBot({
+        rpc: supabaseRpc, loadSlates: loadMoneySlates, loadSplits: loadActionNetworkSplits, secret: PUSH_SECRET,
+      });
+    } catch (err) {
+      moneyBot = { error: String(err.message || err).slice(0, 200) };
+    }
+    return res.status(200).json({ ...result, early, bot, moneyBot });
   } catch (err) {
     return res.status(500).json({ error: String(err.message || err).slice(0, 300) });
   }
