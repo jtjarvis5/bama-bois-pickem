@@ -1,13 +1,16 @@
 // EXPERIMENT (dry run): can Gemini + Google Search find public betting splits?
 // Asks gemini-2.5-flash (search grounding is free only on 2.5 Flash / Flash-Lite,
 // up to 500 requests a day) for the share of bets on each side of the spread for
-// a week's games, with the web sources it used. Returns the raw answer so the
+// a week's games, with the web sources it used. Search grounding on the free tier
+// was listed for 2.5 Flash / Flash-Lite only; ?model= tries others. Returns the raw answer so the
 // numbers can be judged before anything builds on them. Nothing is saved.
 //
 // GET /api/ai-splits?week=16  (edge-cached for an hour)
 
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
-const MODEL = () => process.env.GEMINI_SPLITS_MODEL || 'gemini-2.5-flash';
+const DEFAULT_MODEL = () => process.env.GEMINI_SPLITS_MODEL || 'gemini-3.5-flash-lite';
+// ?model= lets the experiment try each model; only these are accepted.
+const ALLOWED = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash'];
 
 export function buildSplitsPrompt(games) {
   const list = games.map((g) => `- ${g.awayTeam} at ${g.homeTeam} (${g.startDate.slice(0, 10)}), home spread ${g.homeSpread}`).join('\n');
@@ -40,7 +43,9 @@ export function parseSplits(text) {
 export default async function handler(req, res) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return res.status(500).json({ error: 'GEMINI_API_KEY is not set' });
-  const week = Number(new URL(req.url || '/', 'http://x').searchParams.get('week'));
+  const q = new URL(req.url || '/', 'http://x').searchParams;
+  const week = Number(q.get('week'));
+  const MODEL = () => (ALLOWED.includes(q.get('model')) ? q.get('model') : DEFAULT_MODEL());
   if (!Number.isInteger(week) || week < 0 || week > 22) return res.status(400).json({ error: 'week must be 0-22' });
   try {
     const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
