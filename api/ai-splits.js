@@ -44,8 +44,13 @@ export default async function handler(req, res) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return res.status(500).json({ error: 'GEMINI_API_KEY is not set' });
   const q = new URL(req.url || '/', 'http://x').searchParams;
+  if (q.get('list')) {
+    const lr = await fetch(`${GEMINI}?pageSize=200`, { headers: { 'x-goog-api-key': key } });
+    const lj = await lr.json().catch(() => ({}));
+    return res.status(lr.status).json({ models: (lj.models || []).map((m) => m.name.replace('models/', '')) , error: lj.error });
+  }
   const week = Number(q.get('week'));
-  const MODEL = () => (ALLOWED.includes(q.get('model')) ? q.get('model') : DEFAULT_MODEL());
+  const MODEL = () => (/^gemini-[a-z0-9.-]+$/.test(q.get('model') || '') ? q.get('model') : DEFAULT_MODEL());
   if (!Number.isInteger(week) || week < 0 || week > 22) return res.status(400).json({ error: 'week must be 0-22' });
   try {
     const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
