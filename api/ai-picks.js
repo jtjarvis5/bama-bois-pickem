@@ -32,12 +32,20 @@ export function describeGames(games = []) {
     });
 }
 
-export function buildPrompt(lines) {
+/**
+ * needLocks: { spread, total } booleans. When true, Gemini also marks its single most
+ * confident spread pick / total pick as the week's lock (a lock pays a bonus when it wins).
+ */
+export function buildPrompt(lines, { needLocks = {} } = {}) {
+  const lockRules = [];
+  if (needLocks.spread) lockRules.push('Set "spreadLock": true on exactly ONE game: your most confident spread pick. A lock pays a bonus if it wins, so choose carefully.');
+  if (needLocks.total) lockRules.push('Set "totalLock": true on exactly ONE game that has a total: your most confident over/under pick.');
   return [
     'You are a college football handicapper in a friends pick\'em. For each game below, pick the side against the spread',
     '("home" or "away", judged against the home spread shown) and the total ("over" or "under").',
     'The home spread is the number added to the home score. Judge value against the line, not who wins outright.',
     'Use only the information given. Answer with JSON only: an array with one object per game id.',
+    ...lockRules,
     '',
     ...lines,
   ].join('\n');
@@ -48,6 +56,8 @@ export function cleanPicks(raw, games) {
   const byId = new Map(games.map((g) => [String(g.id), g]));
   const seen = new Set();
   const picks = [];
+  let spreadLocked = false;
+  let totalLocked = false;
   (Array.isArray(raw) ? raw : []).forEach((p) => {
     const id = String(p?.id);
     const g = byId.get(id);
@@ -56,7 +66,16 @@ export function cleanPicks(raw, games) {
     const total = g.overUnder != null && (p.total === 'over' || p.total === 'under') ? p.total : null;
     if (!spread && !total) return;
     seen.add(id);
-    picks.push({ id, game: `${g.awayTeam} @ ${g.homeTeam}`, ...(spread ? { spread } : {}), ...(total ? { total } : {}) });
+    // At most one of each lock per batch; a lock needs a pick on that market.
+    const spreadLock = spread && p.spreadLock === true && !spreadLocked;
+    const totalLock = total && p.totalLock === true && !totalLocked;
+    if (spreadLock) spreadLocked = true;
+    if (totalLock) totalLocked = true;
+    picks.push({
+      id, game: `${g.awayTeam} @ ${g.homeTeam}`,
+      ...(spread ? { spread } : {}), ...(total ? { total } : {}),
+      ...(spreadLock ? { spreadLock: true } : {}), ...(totalLock ? { totalLock: true } : {}),
+    });
   });
   return picks;
 }
@@ -69,6 +88,8 @@ const SCHEMA = {
       id: { type: 'STRING' },
       spread: { type: 'STRING', enum: ['home', 'away'] },
       total: { type: 'STRING', enum: ['over', 'under'] },
+      spreadLock: { type: 'BOOLEAN' },
+      totalLock: { type: 'BOOLEAN' },
     },
     required: ['id', 'spread'],
   },
@@ -107,6 +128,32 @@ export async function askGemini(prompt, { key, fetchImpl = fetch } = {}) {
   } catch (err) {
     if (![400, 403, 404].includes(err.status) || primary === FALLBACK_MODEL) throw err;
     return { model: FALLBACK_MODEL, fellBackBecause: err.message, ...(await callModel(FALLBACK_MODEL, prompt, key, fetchImpl, false)) };
+  }
+}
+
+/** Free-text answer (the weekly take). Same primary/fallback model rules as askGemini, no JSON schema. */
+export async function askGeminiText(prompt, { key, fetchImpl = fetch } = {}) {
+  const call = async (model, withThinking) => {
+    const r = await fetchImpl(`${GEMINI}/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 1, ...(withThinking ? { thinkingConfig: { thinkingLevel: 'low' } } : {}) },
+      }),
+    });
+    const body = await r.text();
+    if (!r.ok) { const err = new Error(`Gemini ${model} HTTP ${r.status}: ${body.slice(0, 200)}`); err.status = r.status; throw err; }
+    const json = JSON.parse(body);
+    const text = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim() || '';
+    return { model, text };
+  };
+  const primary = PRIMARY_MODEL();
+  try {
+    return await call(primary, true);
+  } catch (err) {
+    if (![400, 403, 404].includes(err.status) || primary === FALLBACK_MODEL) throw err;
+    return call(FALLBACK_MODEL, false);
   }
 }
 

@@ -17,6 +17,7 @@
 //   PUSH_WINDOW_HOURS   optional, default 5
 
 import { runBot, loadCfbSlates, askForBot } from './ai-bot.js';
+import { runTakes, askForTake } from './ai-take.js';
 import { runMoneyBot, loadCfbSlates as loadMoneySlates, loadActionNetworkSplits } from './money-bot.js';
 
 const TZ = () => process.env.PUSH_TIMEZONE || 'America/Chicago';
@@ -165,7 +166,16 @@ export default async function handler(req, res) {
     } catch (err) {
       moneyBot = { error: String(err.message || err).slice(0, 200) };
     }
-    return res.status(200).json({ ...result, early, bot, moneyBot });
+    // Gemini's trash-talk weekly take (once a week is final). Never breaks reminders.
+    let take = null;
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        take = await runTakes({ rpc: supabaseRpc, loadSlates: loadCfbSlates, ask: askForTake, secret: PUSH_SECRET });
+      } catch (err) {
+        take = { error: String(err.message || err).slice(0, 200) };
+      }
+    }
+    return res.status(200).json({ ...result, early, bot, moneyBot, take });
   } catch (err) {
     return res.status(500).json({ error: String(err.message || err).slice(0, 300) });
   }

@@ -22,6 +22,7 @@ import PicksDueBanner from './components/PicksDueBanner';
 import WeatherLine from './components/WeatherLine';
 import LivePickStatus from './components/LivePickStatus';
 import LiveStandings from './components/LiveStandings';
+import GeminiTake from './components/GeminiTake';
 import StreakTag from './components/StreakTag';
 import CombinedPage from './components/CombinedPage';
 import { buildPickEvents, summarizeMembers } from './utils/insights';
@@ -801,7 +802,10 @@ export default function App() {
           allMembers={standingsOrder}
         />
 
-        <h2 className="font-display text-lg font-semibold text-ink mt-10 mb-3">{scopeNow === 'bowls' ? 'Bowl standings' : 'Season standings'}</h2>
+        {activeLeague?.sport === 'CFB' && token && (
+          <div className="mt-10"><GeminiTake token={token} leagueId={selectedLeagueId} /></div>
+        )}
+        <h2 className="font-display text-lg font-semibold text-ink mt-6 mb-3">{scopeNow === 'bowls' ? 'Bowl standings' : 'Season standings'}</h2>
         {showScope && <ScopeToggle scope={scope} onChange={setScope} />}
         <div className="rounded-card border border-line bg-white overflow-hidden overflow-x-auto shadow-sm">
           <table className="w-full text-left border-collapse text-sm">

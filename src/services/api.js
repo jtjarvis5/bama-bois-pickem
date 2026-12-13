@@ -153,3 +153,7 @@ export const adminDeleteLeague = (token, leagueId, confirmName) =>
 // Swap one game on a CFB week's slate for another (clears picks on the removed game).
 export const adminSwapGame = (token, leagueId, week, removeId, addGame) =>
   rpc('app_admin_swap_game', { p_token: token, p_league_id: leagueId, p_week: week, p_remove_id: Number(removeId), p_add: addGame });
+
+// Gemini's weekly trash-talk take (latest, or a given week). Returns { week, body, created_at } or null.
+export const getGeminiTake = (token, leagueId, week = null) =>
+  rpc('app_get_gemini_take', { p_token: token, p_league_id: leagueId, p_week: week });

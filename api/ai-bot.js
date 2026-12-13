@@ -7,6 +7,7 @@
 // Uses the same shared secret as the push job (PUSH_SECRET) to call the
 // bot-only database functions app_bot_state / app_bot_save_picks.
 
+import { MIN_LOCK_GAMES } from './lock-rule.js';
 import { describeGames, buildPrompt, cleanPicks, askGemini } from './ai-picks.js';
 
 export const BOT_WINDOW_HOURS = 48;
@@ -37,11 +38,20 @@ export async function runBot({ rpc, loadSlates, ask, secret, now = Date.now(), w
       });
       if (!due.length) continue;
       try {
-        const result = await ask(buildPrompt(describeGames(due)));
+        // Locks: one spread lock and one total lock per week, set with the first batch,
+        // and only on slates big enough for locks (same rule as the app).
+        const had = state.locks?.[`${league.id}:${slate.week}`] || {};
+        const locksOn = (slate.games || []).length >= MIN_LOCK_GAMES;
+        const needLocks = locksOn ? { spread: !had.spread, total: !had.total } : {};
+        const result = await ask(buildPrompt(describeGames(due), { needLocks }));
         const picks = cleanPicks(result.picks, due);
         asked += due.length;
         if (!picks.length) continue;
-        const body = Object.fromEntries(picks.map((p) => [p.id, { ...(p.spread ? { spread: p.spread } : {}), ...(p.total ? { total: p.total } : {}) }]));
+        const body = Object.fromEntries(picks.map((p) => [p.id, {
+          ...(p.spread ? { spread: p.spread } : {}), ...(p.total ? { total: p.total } : {}),
+          ...(needLocks.spread && p.spreadLock ? { spreadLock: true } : {}),
+          ...(needLocks.total && p.totalLock ? { totalLock: true } : {}),
+        }]));
         saved += Number(await rpc('app_bot_save_picks', { p_secret: secret, p_league_id: league.id, p_week: slate.week, p_picks: body })) || 0;
       } catch (err) {
         errors.push(`week ${slate.week}: ${String(err.message || err).slice(0, 120)}`);

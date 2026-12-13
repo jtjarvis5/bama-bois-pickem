@@ -4,6 +4,7 @@ import { buildRecap } from '../../utils/recap';
 import { buildPreview } from '../../utils/preview';
 import { copyText, inputCls } from './shared';
 import { weekLabel } from '../../utils/weekLabel';
+import GeminiTake from '../GeminiTake';
 
 // A ready-to-paste weekly recap for the group chat.
 
@@ -14,6 +15,7 @@ export default function Recap({ token, leagueId, leagueName, week, setWeek, week
   const [error, setError] = useState('');
   const [copied, setCopied] = useState('');
   const [tick, setTick] = useState(0);
+  const [take, setTake] = useState(null);
 
   useEffect(() => {
     let live = true;
@@ -81,6 +83,17 @@ export default function Recap({ token, leagueId, leagueName, week, setWeek, week
             : 'Built from the same results as the Stats tab. Only finished games count, so run it after the last game.'}
         </p>
       </div>
+      {mode === 'recap' && week != null && (
+        <div>
+          <GeminiTake token={token} leagueId={leagueId} week={week} onLoaded={setTake} />
+          {take?.body && (
+            <button type="button" onClick={async () => {
+              setCopied((await copyText(take.body)) ? "Gemini's take copied." : 'Could not copy. Select the text and copy it.');
+              setTimeout(() => setCopied(''), 4000);
+            }} className="-mt-3 mb-4 px-3 py-1.5 rounded-lg border border-line text-xs font-semibold text-ink">Copy Gemini's take</button>
+          )}
+        </div>
+      )}
       {error && <div role="alert" className="mb-4 text-xs p-3 rounded-lg border text-red-600 bg-red-50 border-red-200">{error}</div>}
       {mode === 'recap' && !rows && !error ? (
         <div className="text-sm text-muted py-8 text-center">Loading…</div>
