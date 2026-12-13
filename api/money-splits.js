@@ -20,19 +20,20 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ error: 'GET only' }); }
   const q = new URL(req.url || '/', 'http://x').searchParams;
   const week = Number(q.get('week'));
+  const sport = q.get('sport') === 'NFL' ? 'NFL' : 'CFB';
   if (!Number.isInteger(week) || week < 0 || week > 22) return res.status(400).json({ error: 'week must be 0-22' });
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
   if (!url || !anon) return res.status(500).json({ error: 'Supabase URL / anon key are not set' });
   try {
-    const r = await fetch(`${url}/rest/v1/games_cache?sport=eq.CFB&week=eq.${week}&select=games,year&order=year.desc&limit=1`, {
+    const r = await fetch(`${url}/rest/v1/games_cache?sport=eq.${sport}&week=eq.${week}&select=games,year&order=year.desc&limit=1`, {
       headers: { apikey: anon, Authorization: `Bearer ${anon}` },
     });
     if (!r.ok) throw new Error(`games lookup failed (${r.status})`);
     const rows = await r.json();
     const games = rows[0]?.games || [];
     const season = rows[0]?.year || new Date().getFullYear();
-    const splits = await fetchActionNetwork({ season, week });
+    const splits = await fetchActionNetwork({ season, week: sport === 'NFL' ? week : undefined, sport });
     const byGame = matchSplitsToGames(splits, games);
     res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=600');
     return res.status(200).json({

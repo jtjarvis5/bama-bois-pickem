@@ -36,14 +36,16 @@
 export const ACTION_NETWORK_BASE =
   'https://api.actionnetwork.com/web/v2/scoreboard/publicbetting/ncaaf';
 
-export function actionNetworkUrl({ season, week }) {
+const AN_SPORT = { CFB: 'ncaaf', NFL: 'nfl' };
+
+export function actionNetworkUrl({ season, week, sport = 'CFB' }) {
   const qs = new URLSearchParams({
     bookIds: '15',
     periods: 'event',
     season: String(season),
     ...(week != null ? { week: String(week) } : {}),
   });
-  return `${ACTION_NETWORK_BASE}?${qs}`;
+  return `${ACTION_NETWORK_BASE.replace(/ncaaf$/, AN_SPORT[sport] || 'ncaaf')}?${qs}`;
 }
 
 const pct = (v) => (typeof v === 'number' && v >= 0 && v <= 100 ? v : null);
@@ -105,8 +107,8 @@ export function parseActionNetwork(raw) {
 }
 
 /** Fetch the current board and parse it. Season is e.g. 2026. Week is passed through but ignored by AN in the postseason. */
-export async function fetchActionNetwork({ season, week, fetchImpl = fetch } = {}) {
-  const url = actionNetworkUrl({ season, week });
+export async function fetchActionNetwork({ season, week, sport = 'CFB', fetchImpl = fetch } = {}) {
+  const url = actionNetworkUrl({ season, week, sport });
   const r = await fetchImpl(url, { headers: { 'User-Agent': 'bama-bois-pickem/1.0 (private friends pick-em; hourly, read-only)' } });
   const text = await r.text();
   if (!r.ok) throw new Error(`Action Network HTTP ${r.status}: ${text.slice(0, 200)}`);

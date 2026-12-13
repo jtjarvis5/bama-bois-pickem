@@ -15,9 +15,9 @@ import { askGeminiText } from './ai-picks.js';
 
 export const MAX_TAKES_PER_RUN = 3;
 
-export function buildTakePrompt(recapText, leagueName) {
+export function buildTakePrompt(recapText, leagueName, sport = 'CFB') {
   return [
-    `You are Gemini, a computer player in a friends college football pick'em${leagueName ? ` called "${leagueName}"` : ''}. You play against the humans`,
+    `You are Gemini, a computer player in a friends ${sport === 'NFL' ? 'NFL' : 'college football'} pick'em${leagueName ? ` called "${leagueName}"` : ''}. You play against the humans`,
     '(and two other bots, Public and Money) and you talk trash. Write your weekly take on how everyone did.',
     '',
     'Rules:',
@@ -47,18 +47,21 @@ export function checkTake(text) {
 export async function runTakes({ rpc, loadSlates, ask, secret, build = buildRecap, max = MAX_TAKES_PER_RUN }) {
   const targets = (await rpc('app_take_targets', { p_secret: secret })) || [];
   if (!targets.length) return { written: 0, note: 'nothing to write' };
-  const slates = await loadSlates();
-  const gamesByWeek = {};
-  slates.forEach((s) => { gamesByWeek[s.week] = s.games || []; });
+  const gamesBySport = {};
+  for (const sport of new Set(targets.slice(0, max).map((t) => t.sport || 'CFB'))) {
+    const byWeek = {};
+    (await loadSlates(sport)).forEach((s) => { byWeek[s.week] = s.games || []; });
+    gamesBySport[sport] = byWeek;
+  }
   let written = 0;
   const errors = [];
   for (const t of targets.slice(0, max)) {
     try {
       const data = await rpc('app_take_league_picks', { p_secret: secret, p_league_id: t.league_id });
       const rows = (data?.rows || []).map((r) => ({ ...r, week: Number(r.week) }));
-      const recap = build({ leagueName: t.league_name, week: Number(t.week), seasonRows: rows, gamesByWeek, members: data?.members || [] });
+      const recap = build({ leagueName: t.league_name, week: Number(t.week), seasonRows: rows, gamesByWeek: gamesBySport[t.sport || 'CFB'], members: data?.members || [] });
       if (!recap?.text) { errors.push(`week ${t.week}: no recap`); continue; }
-      const result = await ask(buildTakePrompt(recap.text, t.league_name));
+      const result = await ask(buildTakePrompt(recap.text, t.league_name, t.sport));
       const body = checkTake(result.text);
       if (!body) { errors.push(`week ${t.week}: take rejected`); continue; }
       const ok = await rpc('app_save_gemini_take', { p_secret: secret, p_league_id: t.league_id, p_week: Number(t.week), p_body: body, p_model: result.model });

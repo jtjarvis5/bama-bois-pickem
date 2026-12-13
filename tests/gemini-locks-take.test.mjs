@@ -43,6 +43,17 @@ eq('under 4 games: no locks', [r.prompts[0].includes('Lock'), r.saves[0].p_picks
 r = await runBotWith({ leagues: [{ id: 1, sport: 'CFB' }], picked: {}, locks: { '1:15': { spread: true, total: false } } }, slate(6), lockAsk);
 eq('only the missing lock is requested', [r.prompts[0].includes('spreadLock'), r.prompts[0].includes('totalLock'), r.saves[0].p_picks['1'].totalLock, r.saves[0].p_picks['1'].spreadLock], [false, true, true, undefined]);
 
+// --- NFL league: NFL slate, NFL wording ---
+{
+  const asked = [];
+  const sports = [];
+  await runBot({ secret: 's', now,
+    rpc: async (fn, a) => (fn === 'app_bot_state' ? { leagues: [{ id: 7, sport: 'NFL' }], picked: {}, locks: {} } : (asked.push(a), 1)),
+    loadSlates: async (sport) => { sports.push(sport); return slate(6); },
+    ask: async (p) => { asked.push(p); return { model: 'm', picks: [{ id: '1', spread: 'home' }] }; } });
+  eq('NFL league loads NFL slates and says NFL in the prompt', [sports, asked[0].includes('NFL handicapper'), asked[1].p_league_id], [['NFL'], true, 7]);
+}
+
 // --- the weekly take ---
 eq('take check rejects links and tiny text', [checkTake('ok'), checkTake('x'.repeat(80) + ' https://a.b')], [null, null]);
 eq('take check keeps real text', checkTake(' ' + 'Nick, that lock was a crime. '.repeat(4) + ' ').length > 60, true);
@@ -61,6 +72,7 @@ const out = await runTakes({
 });
 eq('writes the week with a recap and skips the one without', [out.written, out.errors], [1, ['week 16: no recap']]);
 eq('saves through the secret RPC', calls.filter(([f]) => f === 'app_save_gemini_take').map(([, a]) => [a.p_league_id, a.p_week, a.p_model]), [[1, 15, 'm']]);
+eq('take prompt says NFL for NFL leagues', [buildTakePrompt('x', 'L', 'NFL').includes('NFL pick'), buildTakePrompt('x', 'L').includes('college football pick')], [true, true]);
 eq('nothing to do is quiet', (await runTakes({ secret: 's', rpc: async () => [], loadSlates: async () => [], ask: async () => ({}) })).note, 'nothing to write');
 
 // --- the committed recap bundle must match src/utils/recap.js ---

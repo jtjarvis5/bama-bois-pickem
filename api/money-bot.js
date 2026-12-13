@@ -29,41 +29,61 @@ const hasLine = (g) => Boolean(g.homeSpread || g.awaySpread || g.overUnder != nu
  * rpc(fn, args) -> data; loadSlates() -> [{ week, games }];
  * loadSplits({ season }) -> [parsed splits]. All injected so this is testable.
  */
+const SPORTS = ['CFB', 'NFL'];
+
 export async function runMoneyBot({
   rpc, loadSlates, loadSplits, secret, now = Date.now(), windowHours = MONEY_BOT_WINDOW_HOURS, bots = SIGNAL_BOTS,
 } = {}) {
-  // Load the games and the splits once, then let each bot decide.
-  const slates = await loadSlates();
-  const season = slates.length ? Math.max(...slates.map((s) => s.year || 0).filter(Boolean)) : new Date().getFullYear();
-  let splits = [];
+  // Games and splits are loaded once per sport (on first use), then each bot decides.
+  const until = now + windowHours * 3600 * 1000;
+  const slateCache = {};
+  const splitCache = {};
   let splitsError = null;
-  try {
-    splits = await loadSplits({ season });
-  } catch (err) {
-    // Action Network is unofficial and can break. Money falls back to line
-    // movement; Public (no line movement) simply makes no picks.
-    splitsError = String(err.message || err).slice(0, 160);
-    // eslint-disable-next-line no-console
-    console.warn('Signal bots: Action Network fetch failed:', splitsError);
-  }
-  const byGame = matchSplitsToGames(splits, slates.flatMap((s) => s.games || []));
+  let splitsMatched = 0;
+  const slatesFor = async (sport) => (slateCache[sport] ||= await loadSlates(sport));
+  const splitsFor = async (sport) => {
+    if (splitCache[sport]) return splitCache[sport];
+    const slates = await slatesFor(sport);
+    const season = slates.length ? Math.max(...slates.map((s) => s.year || 0).filter(Boolean)) : new Date().getFullYear();
+    let splits = [];
+    try {
+      if (sport === 'NFL') {
+        // NFL splits follow the real week number: one request per week that has a game about to start.
+        const weeks = slates
+          .filter((s) => (s.games || []).some((g) => { const ko = new Date(g.startDate).getTime(); return g.status !== 'FINAL' && ko > now && ko <= until; }))
+          .map((s) => s.week);
+        for (const week of weeks) splits.push(...(await loadSplits({ season, sport, week })));
+      } else {
+        splits = await loadSplits({ season, sport });
+      }
+    } catch (err) {
+      // Action Network is unofficial and can break. Money falls back to line movement;
+      // Public (no line movement) simply makes no picks.
+      splitsError = String(err.message || err).slice(0, 160);
+      // eslint-disable-next-line no-console
+      console.warn('Signal bots: Action Network fetch failed:', splitsError);
+    }
+    const matched = matchSplitsToGames(splits, slates.flatMap((s) => s.games || []));
+    splitsMatched += Object.keys(matched).length;
+    return (splitCache[sport] = matched);
+  };
+
   const results = {};
   for (const bot of bots) {
     try {
-      results[bot.name] = await runOneBot({ bot, rpc, slates, byGame, secret, now, windowHours });
+      results[bot.name] = await runOneBot({ bot, rpc, slatesFor, splitsFor, secret, now, until });
     } catch (err) {
       results[bot.name] = { bot: bot.name, error: String(err.message || err).slice(0, 160) };
     }
   }
-  return { bots: results, splitsMatched: Object.keys(byGame).length, ...(splitsError ? { splitsError } : {}) };
+  return { bots: results, splitsMatched, ...(splitsError ? { splitsError } : {}) };
 }
 
-async function runOneBot({ bot, rpc, slates, byGame, secret, now, windowHours }) {
+async function runOneBot({ bot, rpc, slatesFor, splitsFor, secret, now, until }) {
   const state = await rpc('app_money_bot_state', { p_secret: secret, p_bot_name: bot.name });
-  const leagues = (state?.leagues || []).filter((l) => l.sport === 'CFB');
-  if (!leagues.length) return { bot: bot.name, asked: 0, saved: 0, skipped: 0, note: 'not in any CFB league' };
+  const leagues = (state?.leagues || []).filter((l) => SPORTS.includes(l.sport));
+  if (!leagues.length) return { bot: bot.name, asked: 0, saved: 0, skipped: 0, note: 'not in any league' };
 
-  const until = now + windowHours * 3600 * 1000;
   let asked = 0;
   let saved = 0;
   let skipped = 0;
@@ -71,6 +91,8 @@ async function runOneBot({ bot, rpc, slates, byGame, secret, now, windowHours })
   const errors = [];
 
   for (const league of leagues) {
+    const slates = await slatesFor(league.sport);
+    const byGame = await splitsFor(league.sport);
     for (const slate of slates) {
       const picked = new Set((state.picked?.[`${league.id}:${slate.week}`] || []).map(String));
       const due = (slate.games || []).filter((g) => {
@@ -107,11 +129,11 @@ async function runOneBot({ bot, rpc, slates, byGame, secret, now, windowHours })
 }
 
 /** Latest-season CFB slates straight from the saved game cache (same as ai-bot.js). */
-export async function loadCfbSlates() {
+export async function loadCfbSlates(sport = 'CFB') {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
   if (!url || !anon) throw new Error('Supabase URL / anon key are not set');
-  const r = await fetch(`${url}/rest/v1/games_cache?sport=eq.CFB&select=week,year,games&order=year.desc`, {
+  const r = await fetch(`${url}/rest/v1/games_cache?sport=eq.${sport}&select=week,year,games&order=year.desc`, {
     headers: { apikey: anon, Authorization: `Bearer ${anon}` },
   });
   if (!r.ok) throw new Error(`games lookup failed (${r.status})`);
@@ -120,4 +142,4 @@ export async function loadCfbSlates() {
   return rows.filter((x) => x.year === latest).map((x) => ({ week: x.week, year: x.year, games: x.games || [] }));
 }
 
-export const loadActionNetworkSplits = ({ season }) => fetchActionNetwork({ season });
+export const loadActionNetworkSplits = ({ season, sport, week }) => fetchActionNetwork({ season, sport, week });

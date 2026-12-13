@@ -49,10 +49,30 @@ r = await run({ leagues: [{ id: 1, sport: 'CFB' }], picked: { '1:15': ['1', '2',
 eq('already-picked games are not asked again', [r.out.bots.Money.saved, r.out.bots.Public.saved], [0, 0]);
 
 r = await run({ leagues: [], picked: {} });
-eq('bot in no league does nothing', r.out.bots.Public.note, 'not in any CFB league');
+eq('bot in no league does nothing', r.out.bots.Public.note, 'not in any league');
 
 r = await run(st, async () => { throw new Error('AN 502'); });
 eq('splits outage: Money falls back to line movement, Public stays quiet', [Object.keys(saved(r, 'Money')), Object.keys(saved(r, 'Public'))], [['3'], []]);
 eq('outage is reported', typeof r.out.splitsError, 'string');
+// --- NFL: league sport drives the slates, the splits request (with the real week) and the prompt
+{
+  const calls = [];
+  const nflGames = [g(21, 10), g(22, 60)];
+  const out = await runMoneyBot({
+    secret: 's', now,
+    rpc: async (fn, a) => {
+      if (fn === 'app_money_bot_state') return { leagues: [{ id: 7, sport: 'NFL' }], picked: {} };
+      calls.push(a); return Object.keys(a.p_picks).length;
+    },
+    loadSlates: async (sport) => (sport === 'NFL' ? [{ week: 15, year: 2026, games: nflGames }] : []),
+    loadSplits: async (args) => { calls.push(['splits', args]); return [{
+      awayTeam: 'A21', homeTeam: 'H21', startTime: hrs(10),
+      spread: { home: { bets: 30, money: 40 }, away: { bets: 70, money: 60 } }, total: null }]; },
+  });
+  const splitCall = calls.find((c) => c[0] === 'splits')[1];
+  eq('NFL: splits requested for the NFL week', [splitCall.sport, splitCall.week, splitCall.season], ['NFL', 15, 2026]);
+  eq('NFL: both bots pick the away side in league 7', [out.bots.Public.saved, out.bots.Money.saved], [1, 1]);
+  eq('NFL: saves go to league 7', [...new Set(calls.filter((c) => c.p_league_id).map((c) => c.p_league_id))], [7]);
+}
 console.log(failed ? `${failed} FAILED` : 'ALL PASS');
 process.exit(failed ? 1 : 0);

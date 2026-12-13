@@ -11,6 +11,7 @@ import { MIN_LOCK_GAMES } from './lock-rule.js';
 import { describeGames, buildPrompt, cleanPicks, askGemini } from './ai-picks.js';
 
 export const BOT_WINDOW_HOURS = 48;
+const SPORTS = ['CFB', 'NFL'];
 
 const hasLine = (g) => Boolean(g.homeSpread || g.awaySpread || g.overUnder != null);
 
@@ -20,17 +21,18 @@ const hasLine = (g) => Boolean(g.homeSpread || g.awaySpread || g.overUnder != nu
  */
 export async function runBot({ rpc, loadSlates, ask, secret, now = Date.now(), windowHours = BOT_WINDOW_HOURS }) {
   const state = await rpc('app_bot_state', { p_secret: secret });
-  const leagues = (state?.leagues || []).filter((l) => l.sport === 'CFB');
+  const leagues = (state?.leagues || []).filter((l) => SPORTS.includes(l.sport));
   if (!leagues.length) return { asked: 0, saved: 0, note: 'no bot leagues' };
 
-  const slates = await loadSlates();
+  const slatesBySport = {};
+  for (const sport of new Set(leagues.map((l) => l.sport))) slatesBySport[sport] = await loadSlates(sport);
   const until = now + windowHours * 3600 * 1000;
   let asked = 0;
   let saved = 0;
   const errors = [];
 
   for (const league of leagues) {
-    for (const slate of slates) {
+    for (const slate of slatesBySport[league.sport] || []) {
       const picked = new Set((state.picked?.[`${league.id}:${slate.week}`] || []).map(String));
       const due = (slate.games || []).filter((g) => {
         const ko = new Date(g.startDate).getTime();
@@ -43,7 +45,7 @@ export async function runBot({ rpc, loadSlates, ask, secret, now = Date.now(), w
         const had = state.locks?.[`${league.id}:${slate.week}`] || {};
         const locksOn = (slate.games || []).length >= MIN_LOCK_GAMES;
         const needLocks = locksOn ? { spread: !had.spread, total: !had.total } : {};
-        const result = await ask(buildPrompt(describeGames(due), { needLocks }));
+        const result = await ask(buildPrompt(describeGames(due), { needLocks, sport: league.sport }));
         const picks = cleanPicks(result.picks, due);
         asked += due.length;
         if (!picks.length) continue;
@@ -61,12 +63,12 @@ export async function runBot({ rpc, loadSlates, ask, secret, now = Date.now(), w
   return { asked, saved, ...(errors.length ? { errors } : {}) };
 }
 
-/** Latest-season CFB slates straight from the saved game cache. */
-export async function loadCfbSlates() {
+/** Latest-season slates for a sport (CFB by default) straight from the saved game cache. */
+export async function loadCfbSlates(sport = 'CFB') {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
   if (!url || !anon) throw new Error('Supabase URL / anon key are not set');
-  const r = await fetch(`${url}/rest/v1/games_cache?sport=eq.CFB&select=week,year,games&order=year.desc`, {
+  const r = await fetch(`${url}/rest/v1/games_cache?sport=eq.${sport}&select=week,year,games&order=year.desc`, {
     headers: { apikey: anon, Authorization: `Bearer ${anon}` },
   });
   if (!r.ok) throw new Error(`games lookup failed (${r.status})`);

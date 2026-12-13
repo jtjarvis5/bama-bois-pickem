@@ -36,12 +36,13 @@ export function describeGames(games = []) {
  * needLocks: { spread, total } booleans. When true, Gemini also marks its single most
  * confident spread pick / total pick as the week's lock (a lock pays a bonus when it wins).
  */
-export function buildPrompt(lines, { needLocks = {} } = {}) {
+export function buildPrompt(lines, { needLocks = {}, sport = 'CFB' } = {}) {
+  const league = sport === 'NFL' ? 'NFL' : 'college football';
   const lockRules = [];
   if (needLocks.spread) lockRules.push('Set "spreadLock": true on exactly ONE game: your most confident spread pick. A lock pays a bonus if it wins, so choose carefully.');
   if (needLocks.total) lockRules.push('Set "totalLock": true on exactly ONE game that has a total: your most confident over/under pick.');
   return [
-    'You are a college football handicapper in a friends pick\'em. For each game below, pick the side against the spread',
+    `You are a ${league} handicapper in a friends pick'em. For each game below, pick the side against the spread`,
     '("home" or "away", judged against the home spread shown) and the total ("over" or "under").',
     'The home spread is the number added to the home score. Judge value against the line, not who wins outright.',
     'Use only the information given. Answer with JSON only: an array with one object per game id.',
