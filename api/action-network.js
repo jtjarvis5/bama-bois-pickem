@@ -64,7 +64,9 @@ function parseMarket(outcomes = []) {
   const sides = Object.values(bySide);
   if (!sides.length) return null;
   // 0% / 0% on every side means "not published yet", not a real split.
-  if (sides.every((s) => (s.bets ?? 0) === 0 && (s.money ?? 0) === 0)) return null;
+  // Same if just one side reads 0/0: books pull a market once a game is underway, leaving
+  // one side with numbers and the other empty. That is a half-market, never a real split.
+  if (sides.some((s) => (s.bets ?? 0) === 0 && (s.money ?? 0) === 0)) return null;
   return bySide;
 }
 

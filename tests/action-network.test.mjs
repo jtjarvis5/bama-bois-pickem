@@ -49,6 +49,14 @@ const raw = {
   }],
 };
 
+// A live game where the books pulled one side: half-market, treated as no data.
+const half = parseActionNetwork({ games: [{ id: 9, away_team_id: 1, home_team_id: 2, start_time: '2026-12-13T21:25:00.000Z',
+  teams: [{ id: 1, full_name: 'A Team' }, { id: 2, full_name: 'B Team' }],
+  markets: { 15: { event: { spread: [
+    { side: 'home', value: -13.5, bet_info: { tickets: { percent: 0 }, money: { percent: 0 } } },
+    { side: 'away', value: 5, bet_info: { tickets: { percent: 36 }, money: { percent: 42 } } }] } } } }] });
+eq('one empty side makes the whole market no data', half[0].spread, null);
+
 const splits = parseActionNetwork(raw);
 eq('parses spread/total/moneyline percents', [splits[0].spread.home.money, splits[0].spread.away.bets, splits[0].total.over.money, splits[0].moneyline.away.money], [77, 28, 56, 57]);
 eq('0/0 spread is no data, real total survives', [splits[1].spread, splits[1].total.over.money], [null, 66]);

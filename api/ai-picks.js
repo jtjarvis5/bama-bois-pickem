@@ -17,9 +17,9 @@ const hasLine = (g) => Boolean(g.homeSpread || g.awaySpread || g.overUnder != nu
 const rankText = (rank, record) => [rank ? `#${rank}` : null, record ? `(${record})` : null].filter(Boolean).join(' ');
 
 /** One line per pickable game. Games with no line yet are left out. */
-export function describeGames(games = []) {
+export function describeGames(games = [], { includeStarted = false } = {}) {
   return games
-    .filter((g) => g.status !== 'FINAL' && hasLine(g))
+    .filter((g) => (includeStarted || g.status !== 'FINAL') && hasLine(g))
     .map((g) => {
       const bits = [
         `id ${g.id}: ${g.awayTeam} ${rankText(g.awayRank, g.awayRecord)} at ${g.homeTeam} ${rankText(g.homeRank, g.homeRecord)}`.replace(/\s+/g, ' '),
@@ -53,7 +53,7 @@ export function buildPrompt(lines, { needLocks = {}, sport = 'CFB' } = {}) {
 }
 
 /** Keeps only valid picks for known game ids: one per game, valid sides, total only if the game has one. */
-export function cleanPicks(raw, games) {
+export function cleanPicks(raw, games, { includeStarted = false } = {}) {
   const byId = new Map(games.map((g) => [String(g.id), g]));
   const seen = new Set();
   const picks = [];
@@ -62,7 +62,7 @@ export function cleanPicks(raw, games) {
   (Array.isArray(raw) ? raw : []).forEach((p) => {
     const id = String(p?.id);
     const g = byId.get(id);
-    if (!g || seen.has(id) || g.status === 'FINAL' || !hasLine(g)) return;
+    if (!g || seen.has(id) || (!includeStarted && g.status === 'FINAL') || !hasLine(g)) return;
     const spread = p.spread === 'home' || p.spread === 'away' ? p.spread : null;
     const total = g.overUnder != null && (p.total === 'over' || p.total === 'under') ? p.total : null;
     if (!spread && !total) return;
@@ -158,11 +158,11 @@ export async function askGeminiText(prompt, { key, fetchImpl = fetch } = {}) {
   }
 }
 
-async function loadWeek(week) {
+async function loadWeek(week, sport = 'CFB') {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
   if (!url || !anon) throw new Error('Supabase URL / anon key are not set');
-  const r = await fetch(`${url}/rest/v1/games_cache?sport=eq.CFB&week=eq.${week}&select=games,year&order=year.desc&limit=1`, {
+  const r = await fetch(`${url}/rest/v1/games_cache?sport=eq.${sport}&week=eq.${week}&select=games,year&order=year.desc&limit=1`, {
     headers: { apikey: anon, Authorization: `Bearer ${anon}` },
   });
   if (!r.ok) throw new Error(`games lookup failed (${r.status})`);
@@ -174,17 +174,26 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ error: 'GET only' }); }
   const key = process.env.GEMINI_API_KEY;
   if (!key) return res.status(500).json({ error: 'GEMINI_API_KEY is not set' });
-  const week = Number(new URL(req.url || '/', 'http://x').searchParams.get('week'));
+  const q = new URL(req.url || '/', 'http://x').searchParams;
+  const week = Number(q.get('week'));
+  const sport = q.get('sport') === 'NFL' ? 'NFL' : 'CFB';
+  // backfill=1&date=YYYY-MM-DD: one-off admin catch-up for games already played that day.
+  // Only teams, records, line and weather are sent, never scores. The caller saves the
+  // picks through the admin audit trail, labeled as late.
+  const backfill = q.get('backfill') === '1';
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : null;
   if (!Number.isInteger(week) || week < 0 || week > 22) return res.status(400).json({ error: 'week must be 0-22' });
   try {
-    const games = await loadWeek(week);
-    const lines = describeGames(games);
+    let games = await loadWeek(week, sport);
+    if (backfill && date) games = games.filter((g) => String(g.startDate || '').startsWith(date));
+    const lines = describeGames(games, { includeStarted: backfill });
     if (!lines.length) { res.setHeader('Cache-Control', 'no-store'); return res.status(200).json({ week, picks: [], note: 'no games with a line yet' }); }
-    const result = await askGemini(buildPrompt(lines), { key });
-    const picks = cleanPicks(result.picks, games);
+    const needLocks = backfill && games.length >= 4 ? { spread: true, total: true } : {};
+    const result = await askGemini(buildPrompt(lines, { sport, needLocks }), { key });
+    const picks = cleanPicks(result.picks, games, { includeStarted: backfill });
     res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=600');
     return res.status(200).json({
-      week, model: result.model, fellBackBecause: result.fellBackBecause, asked: lines.length, picks, usage: result.usage,
+      week, sport, model: result.model, fellBackBecause: result.fellBackBecause, asked: lines.length, picks, usage: result.usage,
     });
   } catch (err) {
     res.setHeader('Cache-Control', 'no-store');
