@@ -802,7 +802,7 @@ export default function App() {
           allMembers={standingsOrder}
         />
 
-        {activeLeague?.sport === 'CFB' && token && (
+        {token && (
           <div className="mt-10"><GeminiTake token={token} leagueId={selectedLeagueId} /></div>
         )}
         <h2 className="font-display text-lg font-semibold text-ink mt-6 mb-3">{scopeNow === 'bowls' ? 'Bowl standings' : 'Season standings'}</h2>
