@@ -1,6 +1,7 @@
 // The "Gemini" bot player. Run from the hourly reminder job: for every game
 // that kicks off in the next 48 hours, has a betting line, and the bot has not
-// picked yet, ask Gemini and save its picks. Picks are made before kickoff and
+// picked yet, ask Gemini and save its picks. The first time in a week (locks not set yet) it
+// picks every remaining game on the slate at once so its locks are chosen from the whole week. Picks are made before kickoff and
 // can never change afterwards (the database refuses started games and
 // already-picked ones), so the bot can't pick with hindsight.
 //
@@ -34,17 +35,21 @@ export async function runBot({ rpc, loadSlates, ask, secret, now = Date.now(), w
   for (const league of leagues) {
     for (const slate of slatesBySport[league.sport] || []) {
       const picked = new Set((state.picked?.[`${league.id}:${slate.week}`] || []).map(String));
-      const due = (slate.games || []).filter((g) => {
+      const open = (slate.games || []).filter((g) => {
         const ko = new Date(g.startDate).getTime();
-        return g.status !== 'FINAL' && hasLine(g) && ko > now && ko <= until && !picked.has(String(g.id));
+        return g.status !== 'FINAL' && hasLine(g) && ko > now && !picked.has(String(g.id));
       });
+      let due = open.filter((g) => new Date(g.startDate).getTime() <= until);
       if (!due.length) continue;
       try {
-        // Locks: one spread lock and one total lock per week, set with the first batch,
-        // and only on slates big enough for locks (same rule as the app).
+        // Locks: one spread lock and one total lock per week, only on slates big enough for locks
+        // (same rule as the app). While a lock is still open, Gemini is shown the WHOLE rest of the
+        // slate (every unstarted game with a line, not just the next 48 hours) and picks all of it,
+        // so it locks its best games of the week instead of whatever happens to kick off first.
         const had = state.locks?.[`${league.id}:${slate.week}`] || {};
         const locksOn = (slate.games || []).length >= MIN_LOCK_GAMES;
         const needLocks = locksOn ? { spread: !had.spread, total: !had.total } : {};
+        if (needLocks.spread || needLocks.total) due = open;
         const result = await ask(buildPrompt(describeGames(due), { needLocks, sport: league.sport }));
         const picks = cleanPicks(result.picks, due);
         asked += due.length;

@@ -12,12 +12,15 @@ const slates = [
   { week: 15, games: [g(1, 20), g(2, 30), g(3, 72), g(4, 10, { homeSpread: 0, awaySpread: 0, overUnder: null }), g(5, 5, { status: 'FINAL' }), g(6, -2)] },
   { week: 16, games: [g(11, 100)] },
 ];
+// The window rules apply once a week's locks are set (before that Gemini sees the whole slate,
+// covered in gemini-locks-take.test.mjs).
+const LOCKED = { '1:15': { spread: true, total: true }, '1:16': { spread: true, total: true } };
 const run = async (state, askImpl) => {
   const saves = [];
   const prompts = [];
   const out = await runBot({
     secret: 's', now,
-    rpc: async (fn, args) => { if (fn === 'app_bot_state') return state; saves.push(args); return Object.keys(args.p_picks).length; },
+    rpc: async (fn, args) => { if (fn === 'app_bot_state') return { locks: LOCKED, ...state }; saves.push(args); return Object.keys(args.p_picks).length; },
     loadSlates: async () => slates,
     ask: async (prompt) => { prompts.push(prompt); return askImpl(prompt); },
   });

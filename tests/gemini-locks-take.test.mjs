@@ -43,6 +43,20 @@ eq('under 4 games: no locks', [r.prompts[0].includes('Lock'), r.saves[0].p_picks
 r = await runBotWith({ leagues: [{ id: 1, sport: 'CFB' }], picked: {}, locks: { '1:15': { spread: true, total: false } } }, slate(6), lockAsk);
 eq('only the missing lock is requested', [r.prompts[0].includes('spreadLock'), r.prompts[0].includes('totalLock'), r.saves[0].p_picks['1'].totalLock, r.saves[0].p_picks['1'].spreadLock], [false, true, true, undefined]);
 
+// --- locks are chosen from the whole slate, not only the next 48 hours ---
+{
+  const week = [{ week: 15, games: [g(1, 5), g(2, 6), g(3, 90), g(4, 120), g(5, 150), { ...g(6, -3) }, { ...g(7, 100), homeSpread: 0, awaySpread: 0, overUnder: null }] }];
+  const ids = (p) => [...p.matchAll(/id (\d+):/g)].map((m) => m[1]);
+  let x = await runBotWith({ leagues: [{ id: 1, sport: 'CFB' }], picked: {}, locks: {} }, week,
+    async () => ({ model: 'm', picks: [{ id: '4', spread: 'home', total: 'over', spreadLock: true, totalLock: true }] }));
+  eq('locks open: prompt has every unstarted game with a line', ids(x.prompts[0]), ['1', '2', '3', '4', '5']);
+  eq('a lock can land on a game days away', x.saves[0].p_picks['4'], { spread: 'home', total: 'over', spreadLock: true, totalLock: true });
+  x = await runBotWith({ leagues: [{ id: 1, sport: 'CFB' }], picked: {}, locks: { '1:15': { spread: true, total: true } } }, week, lockAsk);
+  eq('locks set: back to the 48h window', ids(x.prompts[0]), ['1', '2']);
+  x = await runBotWith({ leagues: [{ id: 1, sport: 'CFB' }], picked: {}, locks: {} }, [{ week: 16, games: [g(1, 90), g(2, 100), g(3, 110), g(4, 120)] }], lockAsk);
+  eq('a week with nothing inside 48h is left alone', x.prompts.length, 0);
+}
+
 // --- NFL league: NFL slate, NFL wording ---
 {
   const asked = [];
