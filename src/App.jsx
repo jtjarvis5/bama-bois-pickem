@@ -3,6 +3,7 @@ import * as api from './services/api';
 import { getWeeklyGames, getCachedGamesByWeek, getCurrentNFLWeek } from './services/gameCache';
 import { getCurrentWeekString, isGameLocked, SEASON_YEAR, BOWL_SELECTOR_OPENS } from './utils/getCurrentWeek';
 import { weekLabel, FIRST_BOWL_WEEK, BOWL_WEEKS } from './utils/weekLabel';
+import { SportContext } from './utils/sportContext';
 import { calculateSeasonStandings } from './utils/leaderboard';
 import { scopeSeason } from './utils/scope';
 import { isLinePending, lineMove } from './utils/lineStatus';
@@ -233,7 +234,7 @@ export default function App() {
           setGames(liveGames);
         } else {
           setGames([]);
-          setApiError(`API returned 0 games for ${weekLabel(weekNum)}.`);
+          setApiError(`API returned 0 games for ${weekLabel(weekNum, activeLeague?.sport)}.`);
         }
       } catch (err) {
         if (cancelled) return;
@@ -481,6 +482,7 @@ export default function App() {
   const locksOn = games.length === 0 || locksEnabled(games); // no locks on tiny slates (e.g. Army-Navy alone)
 
   return (
+    <SportContext.Provider value={activeLeague?.sport || 'CFB'}>
     <div className="min-h-screen bg-paper">
       <header className="bg-crimson-deep">
         <div className="max-w-4xl mx-auto px-5 py-6 flex flex-col gap-4">
@@ -556,7 +558,7 @@ export default function App() {
                 onChange={(e) => setSelectedWeek(e.target.value)}
                 className="appearance-none bg-white/10 text-white text-sm font-medium rounded-full pl-4 pr-9 py-2 border border-white/15 focus:outline-none focus:ring-2 focus:ring-white/40"
               >
-                {weekOptions.map((w) => <option key={w} value={`Week ${w}`} className="text-ink">{weekLabel(w)}</option>)}
+                {weekOptions.map((w) => <option key={w} value={`Week ${w}`} className="text-ink">{weekLabel(w, activeLeague?.sport)}</option>)}
               </select>
               <Chevron />
             </div>
@@ -936,5 +938,6 @@ export default function App() {
         />
       )}
     </div>
+    </SportContext.Provider>
   );
 }

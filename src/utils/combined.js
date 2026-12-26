@@ -59,7 +59,7 @@ export function combineLeagues(leagueData = []) {
   const tag = (u) => (sports.size > 1 ? (SPORT_TAG[u.league.sport] || u.league.sport) : u.league.name);
   const weekName = {
     short: (id) => { const u = byId[id]; return u ? `${tag(u)} ${u.week >= 16 && u.league.sport === 'CFB' ? `B${u.week - 15}` : u.week}` : `W${id}`; },
-    long: (id) => { const u = byId[id]; return u ? `${tag(u)} ${weekLabel(u.week)}` : `Week ${id}`; },
+    long: (id) => { const u = byId[id]; return u ? `${tag(u)} ${weekLabel(u.week, u.league.sport)}` : `Week ${id}`; },
   };
 
   return { seasonPicks, gamesByWeek, members, units, weekName };

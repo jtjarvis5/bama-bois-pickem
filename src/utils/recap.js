@@ -21,7 +21,7 @@ const names = (list) => list.join(', ');
  * Returns { text, finalGames, totalGames } or null when no game in the week has
  * been graded yet. `seasonRows` = [{ user_name, week, picks }] (real picks).
  */
-export function buildRecap({ leagueName, week, seasonRows = [], gamesByWeek = {}, members = [] }) {
+export function buildRecap({ leagueName, week, seasonRows = [], gamesByWeek = {}, members = [], sport = 'CFB' }) {
   const games = gamesByWeek[week] || [];
   const byId = {};
   games.forEach((g) => { byId[String(g.id)] = g; });
@@ -45,11 +45,11 @@ export function buildRecap({ leagueName, week, seasonRows = [], gamesByWeek = {}
   if (board.length === 0) return null;
 
   const lines = [];
-  lines.push(`🏈 ${leagueName ? `${leagueName} — ` : ''}${weekLabel(week)} recap${finalGames < games.length ? ` (${finalGames}/${games.length} games final)` : ''}`);
+  lines.push(`🏈 ${leagueName ? `${leagueName} — ` : ''}${weekLabel(week, sport)} recap${finalGames < games.length ? ` (${finalGames}/${games.length} games final)` : ''}`);
 
   const top = board[0].points;
   const winners = board.filter((s) => s.points === top).map((s) => s.member);
-  lines.push(`🏆 ${isBowlWeek(week) ? 'Bowl week' : 'Week'} ${winners.length > 1 ? 'winners' : 'winner'}: ${names(winners)} (${top} pt${top === 1 ? '' : 's'})`);
+  lines.push(`🏆 ${isBowlWeek(week, sport) ? 'Bowl week' : 'Week'} ${winners.length > 1 ? 'winners' : 'winner'}: ${names(winners)} (${top} pt${top === 1 ? '' : 's'})`);
 
   const ranks = rankMembers(board.map((s) => ({ userName: s.member, totalPoints: s.points, wins: s.wins, losses: s.losses })));
   lines.push('', 'This week:');
@@ -83,7 +83,7 @@ export function buildRecap({ leagueName, week, seasonRows = [], gamesByWeek = {}
 
   const MIN_PICKS = 4;
   const perfect = board.filter((s) => s.losses === 0 && s.wins >= MIN_PICKS);
-  if (perfect.length) lines.push(`🎯 Perfect ${isBowlWeek(week) ? 'bowl week' : 'week'}: ${perfect.map((s) => `${s.member} (${s.wins}-0)`).join(', ')}`);
+  if (perfect.length) lines.push(`🎯 Perfect ${isBowlWeek(week, sport) ? 'bowl week' : 'week'}: ${perfect.map((s) => `${s.member} (${s.wins}-0)`).join(', ')}`);
   const enough = board.filter((s) => s.wins + s.losses >= MIN_PICKS);
   if (enough.length > 1 && finalGames === games.length) {
     const low = Math.min(...enough.map((s) => s.points));

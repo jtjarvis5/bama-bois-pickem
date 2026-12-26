@@ -246,10 +246,10 @@ function rankMembers(standings = []) {
 
 // src/utils/weekLabel.js
 var FIRST_BOWL_WEEK = 16;
-var isBowlWeek = (w) => Number(w) >= FIRST_BOWL_WEEK;
-function weekLabel(w) {
+var isBowlWeek = (w, sport = "CFB") => sport !== "NFL" && Number(w) >= FIRST_BOWL_WEEK;
+function weekLabel(w, sport = "CFB") {
   const n = Number(w);
-  return isBowlWeek(n) ? `Bowls ${n - FIRST_BOWL_WEEK + 1}` : `Week ${n}`;
+  return isBowlWeek(n, sport) ? `Bowls ${n - FIRST_BOWL_WEEK + 1}` : `Week ${n}`;
 }
 
 // src/utils/badges.js
@@ -270,7 +270,7 @@ var sideLabel = (game, ev) => {
   return `${home ? game.homeTeam : game.awayTeam} ${shown}`;
 };
 var names = (list) => list.join(", ");
-function buildRecap({ leagueName, week, seasonRows = [], gamesByWeek = {}, members = [] }) {
+function buildRecap({ leagueName, week, seasonRows = [], gamesByWeek = {}, members = [], sport = "CFB" }) {
   const games = gamesByWeek[week] || [];
   const byId = {};
   games.forEach((g) => {
@@ -292,10 +292,10 @@ function buildRecap({ leagueName, week, seasonRows = [], gamesByWeek = {}, membe
   const board = members.map((m) => ({ member: m, ...stat[m] })).filter((s) => s.wins + s.losses > 0 || s.points > 0).sort((a, b) => b.points - a.points || b.wins - a.wins || a.member.localeCompare(b.member));
   if (board.length === 0) return null;
   const lines = [];
-  lines.push(`\u{1F3C8} ${leagueName ? `${leagueName} \u2014 ` : ""}${weekLabel(week)} recap${finalGames < games.length ? ` (${finalGames}/${games.length} games final)` : ""}`);
+  lines.push(`\u{1F3C8} ${leagueName ? `${leagueName} \u2014 ` : ""}${weekLabel(week, sport)} recap${finalGames < games.length ? ` (${finalGames}/${games.length} games final)` : ""}`);
   const top = board[0].points;
   const winners = board.filter((s) => s.points === top).map((s) => s.member);
-  lines.push(`\u{1F3C6} ${isBowlWeek(week) ? "Bowl week" : "Week"} ${winners.length > 1 ? "winners" : "winner"}: ${names(winners)} (${top} pt${top === 1 ? "" : "s"})`);
+  lines.push(`\u{1F3C6} ${isBowlWeek(week, sport) ? "Bowl week" : "Week"} ${winners.length > 1 ? "winners" : "winner"}: ${names(winners)} (${top} pt${top === 1 ? "" : "s"})`);
   const ranks = rankMembers(board.map((s) => ({ userName: s.member, totalPoints: s.points, wins: s.wins, losses: s.losses })));
   lines.push("", "This week:");
   board.forEach((s) => {
@@ -325,7 +325,7 @@ function buildRecap({ leagueName, week, seasonRows = [], gamesByWeek = {}, membe
   if (rates.length) lines.push("", `\u{1F4CA} The league went ${rates.join(" and ")}`);
   const MIN_PICKS = 4;
   const perfect = board.filter((s) => s.losses === 0 && s.wins >= MIN_PICKS);
-  if (perfect.length) lines.push(`\u{1F3AF} Perfect ${isBowlWeek(week) ? "bowl week" : "week"}: ${perfect.map((s) => `${s.member} (${s.wins}-0)`).join(", ")}`);
+  if (perfect.length) lines.push(`\u{1F3AF} Perfect ${isBowlWeek(week, sport) ? "bowl week" : "week"}: ${perfect.map((s) => `${s.member} (${s.wins}-0)`).join(", ")}`);
   const enough = board.filter((s) => s.wins + s.losses >= MIN_PICKS);
   if (enough.length > 1 && finalGames === games.length) {
     const low = Math.min(...enough.map((s) => s.points));

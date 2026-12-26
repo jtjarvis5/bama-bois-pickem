@@ -23,7 +23,7 @@ const gameLabel = (g) => `${rankTag(g.awayRank)}${g.awayTeam} @ ${rankTag(g.home
  * seasonRows: all season picks, used for the standings snapshot.
  * Returns { text, gameCount } or null if there are no games.
  */
-export function buildPreview({ leagueName, week, games = [], picksRows = [], members = [], seasonRows = [], gamesByWeek = {}, now = Date.now() }) {
+export function buildPreview({ leagueName, week, games = [], picksRows = [], members = [], seasonRows = [], gamesByWeek = {}, now = Date.now(), sport = 'CFB' }) {
   const slate = [...games]
     .filter((g) => g && g.startDate)
     .sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
@@ -31,7 +31,7 @@ export function buildPreview({ leagueName, week, games = [], picksRows = [], mem
 
   const upcoming = slate.filter((g) => g.status !== 'FINAL');
   const lines = [];
-  lines.push(`🔮 ${leagueName ? `${leagueName} — ` : ''}${weekLabel(week)} preview`);
+  lines.push(`🔮 ${leagueName ? `${leagueName} — ` : ''}${weekLabel(week, sport)} preview`);
 
   const first = (upcoming[0] || slate[0]);
   const bonus = lockBonusValue(slate);

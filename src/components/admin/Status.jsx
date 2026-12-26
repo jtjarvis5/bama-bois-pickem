@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../services/api';
 import { buildReminder, summarizeWeek } from '../../utils/adminTools';
 import { copyText, inputCls } from './shared';
-import { weekLabel } from '../../utils/weekLabel';
+import { useWeekLabel, SportContext } from '../../utils/sportContext';
 
 // Who has picked this week, and a one-tap reminder to paste into the group chat.
 
 export default function Status({
   token, leagueId, leagueName, week, setWeek, weeks, weekGames, reloadKey, onEdit,
 }) {
+  const label = useWeekLabel();
+  const sport = useContext(SportContext);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -30,8 +32,8 @@ export default function Status({
   const now = Date.now();
   const summary = useMemo(() => summarizeWeek(rows || [], weekGames, now), [rows, weekGames]); // eslint-disable-line react-hooks/exhaustive-deps
   const reminder = useMemo(
-    () => buildReminder({ leagueName, week, summary, games: weekGames, now }),
-    [leagueName, week, summary, weekGames], // eslint-disable-line react-hooks/exhaustive-deps
+    () => buildReminder({ leagueName, week, summary, games: weekGames, now, sport }),
+    [leagueName, week, summary, weekGames, sport], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const done = summary.filter((s) => s.state === 'done').length;
 
@@ -48,7 +50,7 @@ export default function Status({
           <label className="flex-1 text-xs font-semibold text-muted uppercase tracking-wide">
             Week
             <select value={week ?? ''} onChange={(e) => setWeek(Number(e.target.value))} className={inputCls}>
-              {weeks.map((w) => <option key={w} value={w}>{weekLabel(w)}</option>)}
+              {weeks.map((w) => <option key={w} value={w}>{label(w)}</option>)}
             </select>
           </label>
           <button type="button" onClick={() => setTick((t) => t + 1)} disabled={loading}
@@ -68,7 +70,7 @@ export default function Status({
 
       {weekGames.length === 0 ? (
         <div className="text-sm text-muted py-8 text-center">
-          No games are saved for {weekLabel(week)} yet. Open that week on the Games tab once so its games load, then come back.
+          No games are saved for {label(week)} yet. Open that week on the Games tab once so its games load, then come back.
         </div>
       ) : !rows ? (
         !error && <div className="text-sm text-muted py-8 text-center">Loading picks…</div>

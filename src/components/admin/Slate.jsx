@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../../services/api';
 import { getSwapCandidates, prepareSwapGame } from '../../services/gameCache';
 import { inputCls, whenText } from './shared';
-import { weekLabel, isBowlWeek } from '../../utils/weekLabel';
+import { isBowlWeek } from '../../utils/weekLabel';
+import { useWeekLabel } from '../../utils/sportContext';
 
 // Swap one game on a week's slate for another. Picks on the removed game are
 // cleared (the server does that, in every league of the sport, and logs it).
@@ -18,6 +19,7 @@ const label = (g) => `${g.awayTeam} @ ${g.homeTeam}`;
 export default function Slate({
   token, leagueId, sport, year, week, setWeek, weeks, weekGames, onChanged,
 }) {
+  const weekName = useWeekLabel();
   const [rows, setRows] = useState(null);       // who picked what this week
   const [candidates, setCandidates] = useState(null);
   const [loadingCands, setLoadingCands] = useState(false);
@@ -89,7 +91,7 @@ export default function Slate({
         <label className="block text-xs font-semibold text-muted uppercase tracking-wide">
           Week
           <select value={week ?? ''} onChange={(e) => setWeek(Number(e.target.value))} className={inputCls}>
-            {weeks.map((w) => <option key={w} value={w}>{weekLabel(w)}</option>)}
+            {weeks.map((w) => <option key={w} value={w}>{weekName(w)}</option>)}
           </select>
         </label>
         <p className="text-xs text-muted mt-3">

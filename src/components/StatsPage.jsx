@@ -12,6 +12,7 @@ import LockTable from './stats/LockTable';
 import StyleTable from './stats/StyleTable';
 import TrophyCase from './stats/TrophyCase';
 import { buildBadges } from '../utils/badges';
+import { useWeekLabel } from '../utils/sportContext';
 import WeekReview from './stats/WeekReview';
 
 /**
@@ -19,7 +20,9 @@ import WeekReview from './stats/WeekReview';
  * to (that member is highlighted throughout); `viewer` is the person actually
  * logged in, used only to say "Your season" instead of "Alice's season".
  */
-export default function StatsPage({ seasonPicks = [], gamesByWeek = {}, allMembers = [], currentUser, viewer, weekName }) {
+export default function StatsPage({ seasonPicks = [], gamesByWeek = {}, allMembers = [], currentUser, viewer, weekName: givenNames }) {
+  const label = useWeekLabel();
+  const weekName = useMemo(() => givenNames || { short: (w) => `W${w}`, long: label }, [givenNames, label]);
   const model = useMemo(() => {
     const standings = calculateSeasonStandings(seasonPicks, gamesByWeek, allMembers)
       .filter((s) => allMembers.includes(s.userName));
@@ -29,12 +32,12 @@ export default function StatsPage({ seasonPicks = [], gamesByWeek = {}, allMembe
     const grid = buildWeekGrid(events, gamesByWeek, allMembers);
     const { weeks, series } = buildWeeklySeries(seasonPicks, gamesByWeek, allMembers);
     const totals = Object.fromEntries(standings.map((s) => [s.userName, s.totalPoints]));
-    const awards = buildBadges({ events, grid, summaries, members: allMembers, gamesByWeek }).awards;
+    const awards = buildBadges({ events, grid, summaries, members: allMembers, gamesByWeek, weekNameLong: weekName.long }).awards;
     return {
       standings, order, summaries, grid, weeks, series, totals, awards,
       superlatives: buildSuperlatives(summaries, grid, allMembers),
     };
-  }, [seasonPicks, gamesByWeek, allMembers]);
+  }, [seasonPicks, gamesByWeek, allMembers, weekName]);
 
   if (model.weeks.length === 0) {
     return (

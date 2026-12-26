@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import * as api from '../../services/api';
 import { buildRecap } from '../../utils/recap';
 import { buildPreview } from '../../utils/preview';
 import { copyText, inputCls } from './shared';
-import { weekLabel } from '../../utils/weekLabel';
 import GeminiTake from '../GeminiTake';
+import { useWeekLabel, SportContext } from '../../utils/sportContext';
 
 // A ready-to-paste weekly recap for the group chat.
 
 export default function Recap({ token, leagueId, leagueName, week, setWeek, weeks, gamesByWeek, weekGames = [], members }) {
+  const label = useWeekLabel();
+  const sport = useContext(SportContext);
   const [mode, setMode] = useState('recap'); // 'recap' | 'preview'
   const [weekRows, setWeekRows] = useState([]);
   const [rows, setRows] = useState(null);
@@ -36,15 +38,15 @@ export default function Recap({ token, leagueId, leagueName, week, setWeek, week
   }, [mode, token, leagueId, week, tick]);
 
   const recap = useMemo(
-    () => (rows ? buildRecap({ leagueName, week, seasonRows: rows, gamesByWeek, members }) : null),
-    [rows, leagueName, week, gamesByWeek, members],
+    () => (rows ? buildRecap({ leagueName, week, seasonRows: rows, gamesByWeek, members, sport }) : null),
+    [rows, leagueName, week, gamesByWeek, members, sport],
   );
 
   const preview = useMemo(
     () => (mode === 'preview'
-      ? buildPreview({ leagueName, week, games: weekGames, picksRows: weekRows, members, seasonRows: rows || [], gamesByWeek })
+      ? buildPreview({ leagueName, week, games: weekGames, picksRows: weekRows, members, seasonRows: rows || [], gamesByWeek, sport })
       : null),
-    [mode, leagueName, week, weekGames, weekRows, members, rows, gamesByWeek],
+    [mode, leagueName, week, weekGames, weekRows, members, rows, gamesByWeek, sport],
   );
 
   const shown = mode === 'preview' ? preview : recap;
@@ -71,7 +73,7 @@ export default function Recap({ token, leagueId, leagueName, week, setWeek, week
           <label className="flex-1 text-xs font-semibold text-muted uppercase tracking-wide">
             Week
             <select value={week ?? ''} onChange={(e) => setWeek(Number(e.target.value))} className={inputCls}>
-              {weeks.map((w) => <option key={w} value={w}>{weekLabel(w)}</option>)}
+              {weeks.map((w) => <option key={w} value={w}>{label(w)}</option>)}
             </select>
           </label>
           <button type="button" onClick={() => setTick((t) => t + 1)}
@@ -100,8 +102,8 @@ export default function Recap({ token, leagueId, leagueName, week, setWeek, week
       ) : !shown ? (
         !error && <div className="text-sm text-muted py-8 text-center">
           {mode === 'preview'
-            ? `No games saved for ${weekLabel(week)} yet. Open that week on the Games tab once so its games load, then come back.`
-            : `No finished games with picks for ${weekLabel(week)} yet.`}
+            ? `No games saved for ${label(week)} yet. Open that week on the Games tab once so its games load, then come back.`
+            : `No finished games with picks for ${label(week)} yet.`}
         </div>
       ) : (
         <div className="rounded-card border border-line bg-white p-4 shadow-sm">

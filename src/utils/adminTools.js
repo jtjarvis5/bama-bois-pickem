@@ -58,7 +58,7 @@ export function nextKickoff(games = [], now = Date.now()) {
  * at least one unpicked game that hasn't started) are named. Returns null when
  * nobody needs a nudge, or when every game has already kicked off.
  */
-export function buildReminder({ leagueName, week, summary, games, now = Date.now() }) {
+export function buildReminder({ leagueName, week, summary, games, now = Date.now(), sport = 'CFB' }) {
   const next = nextKickoff(games, now);
   if (!next) return null;
   const waiting = summary.filter((s) => s.missingUpcoming > 0);
@@ -69,7 +69,7 @@ export function buildReminder({ leagueName, week, summary, games, now = Date.now
     weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
   });
   return [
-    `📣 ${leagueName ? `${leagueName} — ` : ''}${weekLabel(week)} picks reminder`,
+    `📣 ${leagueName ? `${leagueName} — ` : ''}${weekLabel(week, sport)} picks reminder`,
     `Still waiting on: ${names}`,
     `Next kickoff: ${when}`,
   ].join('\n');

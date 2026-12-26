@@ -59,7 +59,7 @@ export async function runTakes({ rpc, loadSlates, ask, secret, build = buildReca
     try {
       const data = await rpc('app_take_league_picks', { p_secret: secret, p_league_id: t.league_id });
       const rows = (data?.rows || []).map((r) => ({ ...r, week: Number(r.week) }));
-      const recap = build({ leagueName: t.league_name, week: Number(t.week), seasonRows: rows, gamesByWeek: gamesBySport[t.sport || 'CFB'], members: data?.members || [] });
+      const recap = build({ leagueName: t.league_name, week: Number(t.week), seasonRows: rows, gamesByWeek: gamesBySport[t.sport || 'CFB'], members: data?.members || [], sport: t.sport || 'CFB' });
       if (!recap?.text) { errors.push(`week ${t.week}: no recap`); continue; }
       const result = await ask(buildTakePrompt(recap.text, t.league_name, t.sport));
       const body = checkTake(result.text);

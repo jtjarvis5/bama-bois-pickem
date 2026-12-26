@@ -4,11 +4,12 @@
 export const FIRST_BOWL_WEEK = 16;
 export const BOWL_WEEKS = 7;
 
-export const isBowlWeek = (w) => Number(w) >= FIRST_BOWL_WEEK;
+// Only college has bowl weeks: the NFL also has weeks 16-18, which are just weeks.
+export const isBowlWeek = (w, sport = 'CFB') => sport !== 'NFL' && Number(w) >= FIRST_BOWL_WEEK;
 
-export function weekLabel(w) {
+export function weekLabel(w, sport = 'CFB') {
   const n = Number(w);
-  return isBowlWeek(n) ? `Bowls ${n - FIRST_BOWL_WEEK + 1}` : `Week ${n}`;
+  return isBowlWeek(n, sport) ? `Bowls ${n - FIRST_BOWL_WEEK + 1}` : `Week ${n}`;
 }
 
 // How the stats pages name a week. Normally "W5" in tight columns and
